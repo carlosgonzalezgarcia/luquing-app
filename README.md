@@ -6,7 +6,7 @@ App de escritorio (Electron + React + SQLite embebido) para clasificar prendas p
 
 ## Descargar
 
-La versión para Windows está en [Releases](https://github.com/17cerosiete/luquing-app/releases): descarga `Luquing Setup 1.0.0.exe` y ejecútalo. No necesita cuenta ni conexión; los datos se quedan en tu equipo.
+La versión para Windows está en [Releases](https://github.com/carlosgonzalezgarcia/luquing-app/releases): descarga `Luquing Setup 1.0.0.exe` y ejecútalo. No necesita cuenta ni conexión; los datos se quedan en tu equipo.
 
 ## Requisitos para desarrollo
 
