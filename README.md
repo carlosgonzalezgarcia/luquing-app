@@ -2,6 +2,17 @@
 
 App de escritorio (Electron + React + SQLite embebido) para clasificar prendas por **lo que son**, organizarlas por **cómo se usan** (estilos y looks) y guardar **conjuntos** que aparecen desde cualquiera de sus prendas.
 
+![Vista principal de Luquing](docs/luquing-home.png)
+
+## Descargar
+
+La versión para Windows está en [Releases](https://github.com/17cerosiete/luquing-app/releases): descarga `Luquing Setup 1.0.0.exe` y ejecútalo. No necesita cuenta ni conexión; los datos se quedan en tu equipo.
+
+## Requisitos para desarrollo
+
+- Node.js 20 o superior
+- Windows 10/11 (la app está empaquetada para Windows)
+
 ## Arrancar
 
 ```bash
@@ -19,8 +30,6 @@ npm start
 %APPDATA%\luquing-app\Luquing\luquing.sqlite
 %APPDATA%\luquing-app\Luquing\fotos\
 ```
-
-En este equipo: `C:\Users\vspc\AppData\Roaming\luquing-app\Luquing\`.
 
 No está dentro del proyecto a propósito: la app instalada puede quedar en Archivos de Programa (solo lectura). El botón **Mis datos → Abrir carpeta de datos** muestra la ruta exacta y la abre.
 
@@ -65,4 +74,11 @@ El código usa rutas relativas y `__dirname`, así que **copiar o mover la carpe
 
 Lo que **no** se mueve es la base de datos: vive en `%APPDATA%`, no en el proyecto. Y un instalador ya ejecutado tiene la ruta de instalación grabada en el registro: si mueves `dist\win-unpacked` a mano, los accesos directos viejos quedarán apuntando al sitio anterior. Lo limpio es mover el proyecto y volver a ejecutar `npm run dist` + instalador en su nueva ubicación.
 
-OpenCode, igual que cualquier terminal, opera sobre el directorio de la sesión: mover archivos no cambia ese directorio. Para trabajar desde la copia nueva hay que abrirla como proyecto (`opencode "D:\...\LUQUING-APP"`) o cambiar el directorio de la sesión.
+## Detalles técnicos
+
+- Electron 45 + React 19 + TypeScript, interfaz construida con Vite 8.
+- SQLite embebido con `sql.js` (WASM): ni servidor ni instalación de base de datos.
+- `contextIsolation: true` y `nodeIntegration: false`; el renderer solo ve la API mínima expuesta por `preload.cjs`.
+- Persistencia atómica (`.tmp` + `rename`) y export/import completo en JSON.
+- Sin cuentas, sin telemetría y sin llamadas de red: todo funciona en local.
+- Datos de demostración sembrados en el primer arranque para poder probarla sin crear nada.
