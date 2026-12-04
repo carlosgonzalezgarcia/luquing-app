@@ -82,3 +82,7 @@ Lo que **no** se mueve es la base de datos: vive en `%APPDATA%`, no en el proyec
 - Persistencia atómica (`.tmp` + `rename`) y export/import completo en JSON.
 - Sin cuentas, sin telemetría y sin llamadas de red: todo funciona en local.
 - Datos de demostración sembrados en el primer arranque para poder probarla sin crear nada.
+
+## Licencia
+
+Este proyecto es **código propietario**. Puedes verlo para evaluar mi trabajo, pero no puedes copiarlo, modificarlo, distribuirlo ni usarlo sin permiso escrito. Consulta [LICENSE](LICENSE).

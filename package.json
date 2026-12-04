@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Catálogo y asesor de ropa personal",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "main": "src/main/main.cjs",
   "scripts": {
     "dev": "vite",
