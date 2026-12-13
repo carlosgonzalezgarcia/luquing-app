@@ -7,6 +7,8 @@ import { Lightbox, LightItem } from '../components/Lightbox'
 import { Confirm } from '../components/Modal'
 import { byId, categoriaPath, conjuntosOfPrenda, cpOf, fotosOf, formalidadLabel, formalidadSpread, gaps, prendasOfConjunto, shortDate } from '../lib/utils'
 import { SLOTS } from '../lib/types'
+import { RatingEditor } from '../components/Stars'
+import { hexForColorName } from '../lib/pantone'
 
 function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: string }) {
   return <div className="detail-section-title"><h3>{children}</h3>{sub && <span>{sub}</span>}</div>
@@ -21,6 +23,7 @@ export function PrendaView({ id, onEdit }: { id: number; onEdit: () => void }) {
   const fotos = fotosOf(data, 'prenda', id)
   const conjuntos = conjuntosOfPrenda(data, id)
   const estilos = p.estilos.map((sid) => byId(data.estilos, sid)).filter(Boolean) as any[]
+  const swatch = p.color_hex || hexForColorName(p.color)
   const items: LightItem[] = (fotos.length ? fotos : [{ path: null }]).map((f: any) => ({ name: f.path || null, label: p.nombre }))
 
   return (
@@ -63,7 +66,7 @@ export function PrendaView({ id, onEdit }: { id: number; onEdit: () => void }) {
             <SectionTitle>Ficha</SectionTitle>
             <dl className="data-list">
               <div><dt>Categoría</dt><dd>{categoriaPath(data, p.categoria_id)}</dd></div>
-              <div><dt>Color</dt><dd>{p.color || '—'}</dd></div>
+              <div><dt>Color</dt><dd>{swatch && <span className="inline-swatch" style={{ background: swatch }} />}{p.color || '—'}</dd></div>
               <div><dt>Material</dt><dd>{p.material || '—'}</dd></div>
               <div><dt>Formalidad</dt><dd><span className="formal-bar"><i style={{ width: `${p.formalidad * 20}%` }} /></span> {formalidadLabel(p.formalidad)}</dd></div>
               <div><dt>Usos</dt><dd>{p.uso_count}</dd></div>
@@ -71,9 +74,13 @@ export function PrendaView({ id, onEdit }: { id: number; onEdit: () => void }) {
             </dl>
           </div>
           <div className="info-card">
+            <SectionTitle>Valoración</SectionTitle>
+            <RatingEditor item={p} table="prendas" />
+          </div>
+          <div className="info-card">
             <SectionTitle>Estilos</SectionTitle>
             <div className="tag-list">{estilos.length ? estilos.map((s) =>
-              <button key={s.id} className="tag-link" style={{ '--dot': s.color } as React.CSSProperties} onClick={() => navigate({ kind: 'style', id: s.id })}>{s.name}</button>)
+              <button key={s.id} className="tag-link" style={{ '--dot': s.color } as React.CSSProperties} onClick={() => navigate({ kind: 'style', id: s.id })}>{s.nombre}</button>)
               : <span className="muted">Sin estilos asignados</span>}</div>
           </div>
           <div className="info-card">
@@ -166,6 +173,7 @@ export function ConjuntoView({ id, onEdit }: { id: number; onEdit: () => void })
   if (!c) return <EmptyState title="Conjunto no encontrado" text="Puede que se haya eliminado." />
   const estilo = byId(data.estilos, c.estilo_id)
   const look = byId(data.looks, c.look_id)
+  const matriz = byId(data.matrices, c.matriz_id)
   const fotos = fotosOf(data, 'conjunto', id)
   const prendas = prendasOfConjunto(data, id)
   const items: LightItem[] = (fotos.length ? fotos : [{ path: null }]).map((f: any) => ({
@@ -190,6 +198,7 @@ export function ConjuntoView({ id, onEdit }: { id: number; onEdit: () => void })
         <p>{c.notas || 'Combinación guardada en tu armario.'}</p>
         <div className="style-tags">
           {look && <button onClick={() => navigate({ kind: 'look', id: look.id })}><Layers3 size={14} /> {look.nombre}</button>}
+          {matriz && <button onClick={() => navigate({ kind: 'pantone' })}><Layers3 size={14} /> {matriz.nombre}</button>}
           <span>{c.ocasiones.join(', ') || 'Diario'}</span><span>{c.temporadas.join(', ')}</span>
         </div>
       </header>
@@ -225,11 +234,16 @@ export function ConjuntoView({ id, onEdit }: { id: number; onEdit: () => void })
             <dl className="data-list">
               <div><dt>Estilo</dt><dd>{estilo?.nombre || '—'}</dd></div>
               <div><dt>Look</dt><dd>{look?.nombre || 'Libre'}</dd></div>
+              <div><dt>Matriz</dt><dd>{matriz?.nombre || 'Sin matriz'}</dd></div>
               <div><dt>Formalidad</dt><dd>{spread ? `${spread.min}–${spread.max}` : '—'}</dd></div>
             </dl>
             {spread && spread.max - spread.min >= 3
               ? <p className="warning-note"><TriangleAlert size={15} /> Hay un salto grande de formalidad. Puede funcionar, pero revisalo.</p>
               : <p className="ok-note"><CalendarDays size={14} /> Combinación coherente en formalidad.</p>}
+          </div>
+          <div className="info-card">
+            <SectionTitle>Valoración</SectionTitle>
+            <RatingEditor item={c} table="conjuntos" />
           </div>
           {!fotos.length && <div className="tip-card"><ImagePlus size={17} /><span>Añade una foto del conjunto para inspirarte en la galería.</span></div>}
         </aside>

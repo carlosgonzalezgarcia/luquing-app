@@ -77,7 +77,7 @@ async function createWindow() {
     },
   })
   win.setMenuBarVisibility(false)
-  if (app.isPackaged) {
+  if (app.isPackaged || process.env.LUQUING_LOAD_DIST) {
     win.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'))
   } else {
     win.loadURL('http://127.0.0.1:5173')

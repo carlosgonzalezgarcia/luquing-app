@@ -10,14 +10,19 @@ const COLUMNS = {
   categorias: ['id', 'nombre', 'grupo', 'padre_id', 'icono', 'orden'],
   estilos: ['id', 'nombre', 'descripcion', 'color', 'padre_id', 'orden'],
   prendas: [
-    'id', 'nombre', 'categoria_id', 'color', 'material', 'formalidad',
+    'id', 'nombre', 'categoria_id', 'color', 'color_hex', 'material', 'formalidad',
     'estilos', 'temporadas', 'ocasiones', 'tags', 'favorito', 'notas',
     'demo', 'uso_count', 'last_worn', 'created_at',
+    'calor', 'frio', 'estetica',
   ],
   looks: ['id', 'estilo_id', 'nombre', 'descripcion', 'slots', 'favorito', 'demo'],
   conjuntos: [
     'id', 'nombre', 'estilo_id', 'look_id', 'ocasiones', 'temporadas',
-    'notas', 'favorito', 'demo', 'created_at',
+    'notas', 'favorito', 'demo', 'created_at', 'calor', 'frio', 'estetica', 'matriz_id',
+  ],
+  matrices: [
+    'id', 'nombre', 'estilo_id', 'familia', 'capas', 'temperatura',
+    'calor', 'frio', 'estetica', 'notas', 'demo', 'orden', 'created_at',
   ],
   conjunto_prendas: ['conjunto_id', 'prenda_id', 'slot', 'orden'],
   fotos: ['id', 'entity_type', 'entity_id', 'path', 'orden'],
@@ -28,30 +33,94 @@ const JSON_COLS = {
   prendas: ['estilos', 'temporadas', 'ocasiones', 'tags'],
   looks: ['slots'],
   conjuntos: ['ocasiones', 'temporadas'],
+  matrices: ['capas'],
 }
 const BOOL_COLS = {
   prendas: ['favorito', 'demo'],
   looks: ['favorito', 'demo'],
   conjuntos: ['favorito', 'demo'],
+  matrices: ['demo'],
 }
 const DEFAULTS = {
-  prendas: { formalidad: 3, uso_count: 0 },
+  prendas: { formalidad: 3, uso_count: 0, calor: 0, frio: 0, estetica: 0 },
   estilos: { orden: 0 },
   categorias: { orden: 0 },
   fotos: { orden: 0 },
   conjunto_prendas: { orden: 0 },
+  conjuntos: { calor: 0, frio: 0, estetica: 0 },
+  matrices: { calor: 0, frio: 0, estetica: 0, orden: 0 },
 }
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS categorias (id INTEGER PRIMARY KEY, nombre TEXT, grupo TEXT, padre_id INTEGER, icono TEXT, orden INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS estilos (id INTEGER PRIMARY KEY, nombre TEXT, descripcion TEXT, color TEXT, padre_id INTEGER, orden INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS prendas (id INTEGER PRIMARY KEY, nombre TEXT, categoria_id INTEGER, color TEXT, material TEXT, formalidad INTEGER DEFAULT 3, estilos TEXT, temporadas TEXT, ocasiones TEXT, tags TEXT, favorito INTEGER DEFAULT 0, notas TEXT, demo INTEGER DEFAULT 0, uso_count INTEGER DEFAULT 0, last_worn TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS prendas (id INTEGER PRIMARY KEY, nombre TEXT, categoria_id INTEGER, color TEXT, color_hex TEXT, material TEXT, formalidad INTEGER DEFAULT 3, estilos TEXT, temporadas TEXT, ocasiones TEXT, tags TEXT, favorito INTEGER DEFAULT 0, notas TEXT, demo INTEGER DEFAULT 0, uso_count INTEGER DEFAULT 0, last_worn TEXT, created_at TEXT, calor INTEGER DEFAULT 0, frio INTEGER DEFAULT 0, estetica INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS looks (id INTEGER PRIMARY KEY, estilo_id INTEGER, nombre TEXT, descripcion TEXT, slots TEXT, favorito INTEGER DEFAULT 0, demo INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS conjuntos (id INTEGER PRIMARY KEY, nombre TEXT, estilo_id INTEGER, look_id INTEGER, ocasiones TEXT, temporadas TEXT, notas TEXT, favorito INTEGER DEFAULT 0, demo INTEGER DEFAULT 0, created_at TEXT);
+CREATE TABLE IF NOT EXISTS conjuntos (id INTEGER PRIMARY KEY, nombre TEXT, estilo_id INTEGER, look_id INTEGER, ocasiones TEXT, temporadas TEXT, notas TEXT, favorito INTEGER DEFAULT 0, demo INTEGER DEFAULT 0, created_at TEXT, calor INTEGER DEFAULT 0, frio INTEGER DEFAULT 0, estetica INTEGER DEFAULT 0, matriz_id INTEGER);
+CREATE TABLE IF NOT EXISTS matrices (id INTEGER PRIMARY KEY, nombre TEXT, estilo_id INTEGER, familia TEXT, capas TEXT, temperatura TEXT, calor INTEGER DEFAULT 0, frio INTEGER DEFAULT 0, estetica INTEGER DEFAULT 0, notas TEXT, demo INTEGER DEFAULT 0, orden INTEGER DEFAULT 0, created_at TEXT);
 CREATE TABLE IF NOT EXISTS conjunto_prendas (conjunto_id INTEGER, prenda_id INTEGER, slot TEXT, orden INTEGER DEFAULT 0, PRIMARY KEY (conjunto_id, prenda_id, slot));
 CREATE TABLE IF NOT EXISTS fotos (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, path TEXT, orden INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS usos (id INTEGER PRIMARY KEY, prenda_id INTEGER, conjunto_id INTEGER, fecha TEXT, nota TEXT);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 `
+
+// Columnas añadidas después de la primera versión. CREATE TABLE IF NOT EXISTS no
+// toca bases ya creadas, así que se aplican con ALTER TABLE al arrancar.
+const MIGRATIONS = {
+  prendas: {
+    color_hex: 'TEXT',
+    calor: 'INTEGER DEFAULT 0',
+    frio: 'INTEGER DEFAULT 0',
+    estetica: 'INTEGER DEFAULT 0',
+  },
+  conjuntos: {
+    calor: 'INTEGER DEFAULT 0',
+    frio: 'INTEGER DEFAULT 0',
+    estetica: 'INTEGER DEFAULT 0',
+    matriz_id: 'INTEGER',
+  },
+}
+
+// Valoraciones y colores de las prendas de ejemplo. Las estrellas no clasifican:
+// solo indican cómo de bien funcionan para el frío, el calor o la estética.
+const PRENDA_META = {
+  101: { color_hex: '#2f4a6b', frio: 2, calor: 3, estetica: 4 },
+  102: { color_hex: '#1b1b1b', frio: 3, calor: 2, estetica: 4 },
+  103: { color_hex: '#cbb28c', frio: 2, calor: 3, estetica: 4 },
+  104: { color_hex: '#4a4f56', frio: 3, calor: 2, estetica: 4 },
+  105: { color_hex: '#59633a', frio: 2, calor: 4, estetica: 4 },
+  106: { color_hex: '#7b7f84', frio: 4, calor: 1, estetica: 5 },
+  107: { color_hex: '#1f1f1f', frio: 1, calor: 2, estetica: 2 },
+  108: { color_hex: '#7fa4c9', frio: 1, calor: 5, estetica: 4 },
+  109: { color_hex: '#f4f1ea', frio: 1, calor: 4, estetica: 3 },
+  110: { color_hex: '#171717', frio: 1, calor: 4, estetica: 3 },
+  111: { color_hex: '#a9c6dd', frio: 2, calor: 3, estetica: 5 },
+  112: { color_hex: '#f7f4ec', frio: 2, calor: 3, estetica: 5 },
+  113: { color_hex: '#c8ae8a', frio: 3, calor: 3, estetica: 4 },
+  114: { color_hex: '#1f2a44', frio: 4, calor: 1, estetica: 4 },
+  115: { color_hex: '#4f5f3a', frio: 3, calor: 2, estetica: 4 },
+  116: { color_hex: '#6e7278', frio: 5, calor: 1, estetica: 5 },
+  117: { color_hex: '#b7b9b6', frio: 3, calor: 2, estetica: 3 },
+  118: { color_hex: '#f2efe7', frio: 1, calor: 3, estetica: 4 },
+  119: { color_hex: '#141414', frio: 2, calor: 2, estetica: 5 },
+  120: { color_hex: '#6b4a33', frio: 4, calor: 1, estetica: 4 },
+  121: { color_hex: '#f8f5ee', frio: 2, calor: 2, estetica: 3 },
+  122: { color_hex: '#7a5236', frio: 2, calor: 2, estetica: 4 },
+}
+
+const CONJUNTO_META = {
+  1: { frio: 2, calor: 4, estetica: 4 },
+  2: { frio: 3, calor: 3, estetica: 5 },
+  3: { frio: 3, calor: 3, estetica: 4 },
+  4: { frio: 3, calor: 3, estetica: 4 },
+  5: { frio: 4, calor: 2, estetica: 4 },
+  6: { frio: 4, calor: 2, estetica: 5 },
+  7: { frio: 5, calor: 1, estetica: 5 },
+  8: { frio: 3, calor: 2, estetica: 3 },
+  9: { frio: 3, calor: 2, estetica: 3 },
+  10: { frio: 5, calor: 1, estetica: 5 },
+  11: { frio: 2, calor: 4, estetica: 5 },
+}
 
 function encode(table, obj) {
   const out = {}
@@ -83,9 +152,45 @@ class Database {
     this.file = path.join(dataDir, 'luquing.sqlite')
     this.fotosDir = path.join(dataDir, 'fotos')
     fs.mkdirSync(this.fotosDir, { recursive: true })
+    // Cargar la base existente. Sin esto cada arranque volvía a sembrar los
+    // datos de ejemplo y se perdían los cambios del usuario.
+    if (fs.existsSync(this.file)) {
+      try {
+        const bytes = fs.readFileSync(this.file)
+        if (bytes.length) this.db = new SQL.Database(bytes)
+      } catch (e) {
+        console.error('No se pudo abrir la base de datos, se crea una nueva:', e)
+      }
+    }
     this.db.run(SCHEMA)
+    this.migrate()
     if (this.queryAll('SELECT COUNT(*) AS n FROM estilos')[0].n === 0) this.seed()
+    // Las matrices se siembran una sola vez: tras «Borrar datos de ejemplo» no
+    // deben reaparecer en el siguiente arranque. En bases v1 se siembran al
+    // actualizar porque la marca todavía no existe.
+    if (!this.getMeta('matrices_seeded')) {
+      if (this.queryAll('SELECT COUNT(*) AS n FROM matrices')[0].n === 0) this.seedMatrices()
+      this.setMeta('matrices_seeded', '1')
+    }
     this.persist()
+  }
+
+  getMeta(key) {
+    const row = this.queryAll('SELECT value FROM meta WHERE key=?', [key])[0]
+    return row ? row.value : null
+  }
+
+  setMeta(key, value) {
+    this.db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [key, String(value)])
+  }
+
+  migrate() {
+    for (const [table, columns] of Object.entries(MIGRATIONS)) {
+      const current = new Set(this.queryAll(`PRAGMA table_info(${table})`).map((r) => r.name))
+      for (const [col, def] of Object.entries(columns)) {
+        if (!current.has(col)) this.db.run(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`)
+      }
+    }
   }
 
   queryAll(sql, params = []) {
@@ -148,6 +253,9 @@ class Database {
       this.db.run('DELETE FROM usos WHERE conjunto_id=?', [n])
     } else if (table === 'looks') {
       this.db.run('UPDATE conjuntos SET look_id=NULL WHERE look_id=?', [n])
+    } else if (table === 'matrices') {
+      this.db.run('UPDATE conjuntos SET matriz_id=NULL WHERE matriz_id=?', [n])
+      this.db.run("DELETE FROM fotos WHERE entity_type='matriz' AND entity_id=?", [n])
     }
     this.db.run(`DELETE FROM ${table} WHERE id=?`, [n])
     this.persist()
@@ -224,8 +332,10 @@ class Database {
   clearDemo() {
     const demoConjuntos = this.list('conjuntos').filter((c) => c.demo).map((c) => c.id)
     const demoLooks = this.list('looks').filter((l) => l.demo).map((l) => l.id)
+    const demoMatrices = this.list('matrices').filter((m) => m.demo).map((m) => m.id)
     demoConjuntos.forEach((id) => this.remove('conjuntos', id))
     demoLooks.forEach((id) => this.remove('looks', id))
+    demoMatrices.forEach((id) => this.remove('matrices', id))
     this.list('prendas').filter((p) => p.demo).forEach((p) => this.remove('prendas', p.id))
     this.persist()
   }
@@ -238,9 +348,9 @@ class Database {
     const est = (id, nombre, descripcion, color, padre_id, orden) => this.insert('estilos', { id, nombre, descripcion, color, padre_id, orden })
     const look = (id, estilo_id, nombre, descripcion, slots, favorito = 0) => this.insert('looks', { id, estilo_id, nombre, descripcion, slots, favorito, demo: 1 })
     const prenda = (id, nombre, categoria_id, color, material, formalidad, estilos, temporadas, ocasiones, uso_count, last_worn, favorito = 0, tags = []) =>
-      this.insert('prendas', { id, nombre, categoria_id, color, material, formalidad, estilos, temporadas, ocasiones, tags, favorito, notas: '', demo: 1, uso_count, last_worn, created_at: now })
+      this.insert('prendas', { id, nombre, categoria_id, color, material, formalidad, estilos, temporadas, ocasiones, tags, favorito, notas: '', demo: 1, uso_count, last_worn, created_at: now, ...(PRENDA_META[id] || {}) })
     const conjunto = (id, nombre, estilo_id, look_id, favorito = 0) =>
-      this.insert('conjuntos', { id, nombre, estilo_id, look_id, ocasiones: ['Diario'], temporadas: ['Todo el año'], notas: '', favorito, demo: 1, created_at: now })
+      this.insert('conjuntos', { id, nombre, estilo_id, look_id, ocasiones: ['Diario'], temporadas: ['Todo el año'], notas: '', favorito, demo: 1, created_at: now, ...(CONJUNTO_META[id] || {}) })
     const cp = (conjunto_id, items) => this.setConjuntoPrendas(conjunto_id, items.map(([prenda_id, slot]) => ({ prenda_id, slot })))
 
     cat(1, 'Pantalones largos', 'inferior', null, 1)
@@ -330,6 +440,54 @@ class Database {
     cp(10, [[106, 'inferior'], [112, 'superior'], [116, 'capa'], [119, 'calzado'], [122, 'accesorios']])
     conjunto(11, 'Verano arreglado', 8, 9)
     cp(11, [[104, 'inferior'], [112, 'superior'], [119, 'calzado']])
+  }
+
+  // Matrices de estilos: recetas de capas que sirven de menú visual. No son
+  // prendas reales; se pueden asociar a conjuntos y personalizar.
+  seedMatrices() {
+    const now = new Date().toISOString()
+    const LAYERS = {
+      camiseta: { key: 'camiseta', nombre: 'Camiseta', slot: 'superior', rol: 'base' },
+      'camiseta-larga': { key: 'camiseta-larga', nombre: 'Camiseta larga', slot: 'superior', rol: 'base' },
+      camisa: { key: 'camisa', nombre: 'Camisa', slot: 'superior', rol: 'base' },
+      sueter: { key: 'sueter', nombre: 'Suéter', slot: 'interior', rol: 'interior' },
+      sudadera: { key: 'sudadera', nombre: 'Sudadera', slot: 'interior', rol: 'interior' },
+      sobrecamisa: { key: 'sobrecamisa', nombre: 'Sobre camisa', slot: 'capa', rol: 'media' },
+      chaqueta: { key: 'chaqueta', nombre: 'Chaqueta', slot: 'exterior', rol: 'exterior' },
+      'chaqueta-gorro': { key: 'chaqueta-gorro', nombre: 'Chaqueta con gorro', slot: 'exterior', rol: 'exterior' },
+      'chaqueta-sin-gorro': { key: 'chaqueta-sin-gorro', nombre: 'Chaqueta sin gorro', slot: 'exterior', rol: 'exterior' },
+      abrigo: { key: 'abrigo', nombre: 'Abrigo', slot: 'exterior', rol: 'exterior' },
+      pantalon: { key: 'pantalon', nombre: 'Pantalón', slot: 'inferior', rol: 'base' },
+      'pantalon-corto': { key: 'pantalon-corto', nombre: 'Pantalón corto', slot: 'inferior', rol: 'base' },
+      calzado: { key: 'calzado', nombre: 'Calzado', slot: 'calzado', rol: 'base' },
+      gorro: { key: 'gorro', nombre: 'Gorro', slot: 'accesorios', rol: 'accesorio' },
+    }
+    const c = (...keys) => keys.map((k) => ({ ...LAYERS[k] }))
+    const m = (id, nombre, estilo_id, familia, temperatura, calores, capas, notas = '') =>
+      this.insert('matrices', {
+        id, nombre, estilo_id, familia, temperatura, capas,
+        calor: calores[0], frio: calores[1], estetica: calores[2],
+        notas, demo: 1, orden: id, created_at: now,
+      })
+
+    m(1, 'Suéter + sobre camisa + pantalón', 1, 'Invierno', 'frio', [2, 4, 4], c('sueter', 'sobrecamisa', 'pantalon', 'calzado'), 'El suéter va debajo de la sobre camisa. Quita una capa y baja a 3–4 estrellas de frío.')
+    m(2, 'Suéter + sobre camisa + chaqueta + pantalón', 1, 'Invierno', 'frio', [1, 5, 4], c('sueter', 'sobrecamisa', 'chaqueta', 'pantalon', 'calzado'), 'La combinación completa para el frío: cinco estrellas.')
+    m(3, 'Suéter + sobre camisa + abrigo + pantalón', 3, 'Invierno', 'frio', [1, 5, 4], c('sueter', 'sobrecamisa', 'abrigo', 'pantalon', 'calzado'), 'Misma receta, con abrigo en vez de chaqueta.')
+    m(4, 'Suéter + pantalón', 1, 'Invierno', 'frio', [3, 3, 4], c('sueter', 'pantalon', 'calzado'), 'Sin sobre camisa: más ligero, tres estrellas de frío.')
+    m(5, 'Sobre camisa + pantalón', 1, 'Entretiempo', 'templado', [3, 3, 4], c('sobrecamisa', 'pantalon', 'calzado'), 'Sin suéter. Una capa media para el entretiempo.')
+    m(6, 'Camiseta + sobre camisa + pantalón', 1, 'Entretiempo', 'templado', [3, 3, 4], c('camiseta', 'sobrecamisa', 'pantalon', 'calzado'), 'La camiseta sustituye al suéter.')
+    m(7, 'Camiseta larga + pantalón', 1, 'Entretiempo', 'templado', [4, 2, 4], c('camiseta-larga', 'pantalon', 'calzado'), 'Manga larga sin capas extra.')
+    m(8, 'Camiseta + pantalón', 2, 'Verano', 'calor', [4, 2, 3], c('camiseta', 'pantalon', 'calzado'), 'La base de verano.')
+    m(9, 'Camiseta + pantalón corto', 2, 'Verano', 'calor', [5, 1, 3], c('camiseta', 'pantalon-corto', 'calzado'), 'Cinco estrellas de calor.')
+    m(10, 'Formal · chaqueta sin gorro', 5, 'Formal', 'templado', [2, 4, 5], c('camisa', 'chaqueta-sin-gorro', 'pantalon', 'calzado'), 'Formal clásico, sin gorro.')
+    m(11, 'Formal · chaqueta con gorro', 5, 'Formal', 'frio', [1, 5, 4], c('camisa', 'chaqueta-gorro', 'gorro', 'pantalon', 'calzado'), 'También se puede ir formal con gorro. Chaqueta con gorro + gorro.')
+    m(12, 'Formal · abrigo de invierno', 5, 'Formal', 'frio', [1, 5, 5], c('camisa', 'sueter', 'abrigo', 'pantalon', 'calzado'), 'Formal de invierno con suéter y abrigo.')
+    m(13, 'Kid · chaqueta sin gorro', 1, 'Kid', 'templado', [3, 3, 4], c('camiseta', 'chaqueta-sin-gorro', 'pantalon', 'calzado'), 'Versión kid, sin gorro.')
+    m(14, 'Kid · chaqueta con gorro', 1, 'Kid', 'frio', [2, 4, 4], c('camiseta', 'chaqueta-gorro', 'gorro', 'pantalon', 'calzado'), 'Versión kid con gorro.')
+    m(15, 'Camisa + suéter + pantalón', 3, 'Entretiempo', 'frio', [2, 4, 5], c('camisa', 'sueter', 'pantalon', 'calzado'), 'Camisa debajo del suéter, sin sobre camisa.')
+    m(16, 'Camiseta + sobre camisa + chaqueta + pantalón', 4, 'Invierno', 'frio', [2, 4, 4], c('camiseta', 'sobrecamisa', 'chaqueta', 'pantalon', 'calzado'), 'Tres capas de torso para el frío.')
+    m(17, 'Sudadera + abrigo + pantalón', 9, 'Invierno', 'frio', [1, 5, 3], c('camiseta', 'sudadera', 'abrigo', 'pantalon', 'calzado'), 'Cómodo y muy caliente.')
+    m(18, 'Camisa + pantalón + chaqueta ligera', 7, 'Entretiempo', 'templado', [3, 3, 5], c('camisa', 'chaqueta', 'pantalon', 'calzado'), 'Formal moderno de entretiempo.')
   }
 }
 

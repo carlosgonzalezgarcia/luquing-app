@@ -4,21 +4,23 @@ import { AppProvider, useApp } from './state/store'
 import { Sidebar } from './components/Sidebar'
 import { Confirm } from './components/Modal'
 import { PrendaCard } from './components/Cards'
-import { CategoriaForm, ConjuntoForm, EstiloForm, LookForm, PrendaForm, SurpriseModal } from './components/forms'
+import { CategoriaForm, ConjuntoForm, EstiloForm, LookForm, MatrizForm, PrendaForm, SurpriseModal } from './components/forms'
 import { Home } from './views/Home'
 import { StyleView } from './views/StyleView'
 import { AllView, FavoritosView, StylesView } from './views/Lists'
 import { ConjuntoView, LookView, PrendaView } from './views/Details'
 import { GalleryView } from './views/Gallery'
+import { PantoneView } from './views/Pantone'
 import { byId, categoriaPath } from './lib/utils'
 import { View } from './lib/types'
 
-type Dialog = { kind: 'prenda' | 'look' | 'estilo' | 'categoria' | 'conjunto' | 'surprise'; id?: number; lookId?: number; styleId?: number } | null
+type Dialog = { kind: 'prenda' | 'look' | 'estilo' | 'categoria' | 'conjunto' | 'surprise' | 'matriz'; id?: number; lookId?: number; styleId?: number; matrizId?: number } | null
 
 function breadcrumb(view: View, names: Record<string, string>): string[] {
   switch (view.kind) {
     case 'home': return ['Inicio']
     case 'styles': return ['Estilos', 'Mapa de estilos']
+    case 'pantone': return ['Pantone y matrices']
     case 'style': return ['Estilos', names[`style-${view.id}`] || 'Estilo']
     case 'category': return ['Estilos', names[`cat-${view.id}`] || 'Categoría']
     case 'prenda': return ['Prendas', names[`prenda-${view.id}`] || 'Prenda']
@@ -51,6 +53,11 @@ function Shell() {
     switch (view.kind) {
       case 'home': return <Home onSurprise={openSurprise} onNew={() => setDialog({ kind: 'prenda' })} />
       case 'styles': return <StylesView onNew={() => setDialog({ kind: 'estilo' })} onEdit={(id) => setDialog({ kind: 'estilo', id })} />
+      case 'pantone': return <PantoneView
+        onUseMatrix={(id) => setDialog({ kind: 'conjunto', matrizId: id })}
+        onEditMatrix={(id) => setDialog({ kind: 'matriz', id })}
+        onNewMatrix={() => setDialog({ kind: 'matriz' })}
+        onNewPrenda={() => setDialog({ kind: 'prenda' })} />
       case 'style': return <StyleView id={view.id}
         onEditStyle={() => setDialog({ kind: 'estilo', id: view.id })}
         onNewLook={() => setDialog({ kind: 'look', styleId: view.id })}
@@ -61,7 +68,10 @@ function Shell() {
       case 'look': return <LookView id={view.id} onEdit={() => setDialog({ kind: 'look', id: view.id })}
         onNewConjunto={(lookId) => setDialog({ kind: 'conjunto', lookId })} />
       case 'conjunto': return <ConjuntoView id={view.id} onEdit={() => setDialog({ kind: 'conjunto', id: view.id })} />
-      case 'gallery': return <GalleryView mode={view.mode} />
+      case 'gallery': return <GalleryView mode={view.mode}
+        onUseMatrix={(id) => setDialog({ kind: 'conjunto', matrizId: id })}
+        onEditMatrix={(id) => setDialog({ kind: 'matriz', id })}
+        onNewMatrix={() => setDialog({ kind: 'matriz' })} />
       case 'favoritos': return <FavoritosView />
       case 'all': return <AllView onNew={() => setDialog({ kind: 'prenda' })} onNewCategoria={() => setDialog({ kind: 'categoria' })} />
     }
@@ -93,8 +103,9 @@ function Shell() {
       {dialog?.kind === 'look' && <LookForm look={dialog.id ? byId(data.looks, dialog.id) : undefined} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'estilo' && <EstiloForm estilo={dialog.id ? byId(data.estilos, dialog.id) : undefined} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'categoria' && <CategoriaForm categoria={dialog.id ? byId(data.categorias, dialog.id) : undefined} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'matriz' && <MatrizForm matriz={dialog.id ? byId(data.matrices, dialog.id) : undefined} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'conjunto' && <ConjuntoForm conjunto={dialog.id ? byId(data.conjuntos, dialog.id) : undefined}
-        lookId={dialog.lookId} styleId={dialog.styleId} onClose={() => setDialog(null)} />}
+        lookId={dialog.lookId} styleId={dialog.styleId} matrizId={dialog.matrizId} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'surprise' && <SurpriseModal initialStyle={view.kind === 'style' ? view.id : undefined} onClose={() => setDialog(null)} />}
       {clearDemo && <Confirm title="Borrar ejemplos" message="Eliminará las prendas, looks y conjuntos de ejemplo. Tus estilos y categorías se conservan."
         onCancel={() => setClearDemo(false)} onConfirm={async () => { await window.api.clearDemo(); await refresh(); setClearDemo(false); toast('Ejemplos eliminados') }} />}

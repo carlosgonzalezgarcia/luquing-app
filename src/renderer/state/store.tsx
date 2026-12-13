@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { DBState, View } from '../lib/types'
 
-const EMPTY: DBState = { categorias: [], estilos: [], prendas: [], looks: [], conjuntos: [], conjunto_prendas: [], fotos: [], usos: [] }
+const EMPTY: DBState = { categorias: [], estilos: [], prendas: [], looks: [], conjuntos: [], matrices: [], conjunto_prendas: [], fotos: [], usos: [] }
 
 type Ctx = {
   data: DBState
@@ -15,7 +15,7 @@ type Ctx = {
   save: (table: string, obj: any) => Promise<any>
   remove: (table: string, id: number) => Promise<any>
   setCp: (id: number, items: any[]) => Promise<any>
-  addFotoFor: (file: File, type: 'prenda' | 'conjunto' | 'look', id: number) => Promise<void>
+  addFotoFor: (file: File, type: 'prenda' | 'conjunto' | 'look' | 'matriz', id: number) => Promise<void>
   removeFoto: (id: number) => Promise<void>
   addUso: (conjuntoId: number, nota?: string) => Promise<void>
   toast: (msg: string) => void
@@ -81,7 +81,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const remove = useCallback((table: string, id: number) => withToast(() => window.api.remove(table, id)), [withToast])
   const setCp = useCallback((id: number, items: any[]) => withToast(() => window.api.setCp(id, items)), [withToast])
 
-  const addFotoFor = useCallback(async (file: File, type: 'prenda' | 'conjunto' | 'look', id: number) => {
+  const addFotoFor = useCallback(async (file: File, type: 'prenda' | 'conjunto' | 'look' | 'matriz', id: number) => {
     if (!file.type.startsWith('image/')) { toast('Ese archivo no es una imagen'); return }
     if (file.size > 20 * 1024 * 1024) { toast('Imagen demasiado grande (máx. 20 MB)'); return }
     const dataUrl = await new Promise<string>((resolve, reject) => {
