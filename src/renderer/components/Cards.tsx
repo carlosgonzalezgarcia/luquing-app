@@ -4,6 +4,8 @@ import { useApp } from '../state/store'
 import { byId, fotosOf, formalidadLabel, prendasOfConjunto, shortDate } from '../lib/utils'
 import { Conjunto, Estilo, Look, Prenda } from '../lib/types'
 import { Photo } from './Photo'
+import { RatingStrip } from './Stars'
+import { hexForColorName } from '../lib/pantone'
 
 export function StyleCard({ estilo, onClick, count }: { estilo: Estilo; onClick: () => void; count: number }) {
   return (
@@ -58,6 +60,7 @@ export function ConjuntoCard({ conjunto, onClick, showPhoto = true }: { conjunto
           {estilo && <span className="dot-tag" style={{ '--dot': estilo.color } as React.CSSProperties}>{estilo.nombre}</span>}
           {conjunto.ocasiones[0] && <span>{conjunto.ocasiones[0]}</span>}
         </div>
+        <RatingStrip item={conjunto} table="conjuntos" />
       </div>
     </article>
   )
@@ -67,19 +70,22 @@ export function PrendaCard({ prenda, onClick, compact = false }: { prenda: Prend
   const { data, save } = useApp()
   const foto = fotosOf(data, 'prenda', prenda.id)[0]
   const cat = byId(data.categorias, prenda.categoria_id)
+  const swatch = prenda.color_hex || hexForColorName(prenda.color)
   return (
     <article className={`prenda-card ${compact ? 'compact' : ''}`} onClick={onClick}>
       <div className="prenda-card-media">
-        <Photo name={foto?.path} label={prenda.nombre} color={cat?.grupo === 'calzado' ? '#9b8265' : undefined} />
+        <Photo name={foto?.path} label={prenda.nombre} color={swatch || (cat?.grupo === 'calzado' ? '#9b8265' : undefined)} />
         <button className={`fav-btn ${prenda.favorito ? 'is-fav' : ''}`} title="Favorito"
           onClick={(e) => { e.stopPropagation(); save('prendas', { ...prenda, favorito: !prenda.favorito }) }}>
           <Heart size={16} fill={prenda.favorito ? 'currentColor' : 'none'} />
         </button>
+        {swatch && <span className="color-tag" style={{ '--swatch': swatch } as React.CSSProperties} title={prenda.color} />}
       </div>
       <div className="prenda-card-info">
         <h3>{prenda.nombre}</h3>
         <p>{cat?.nombre || 'Sin categoría'} · {prenda.color || 'Sin color'}</p>
         {!compact && <div className="card-meta"><span>{formalidadLabel(prenda.formalidad)}</span><span>{shortDate(prenda.last_worn)}</span></div>}
+        <RatingStrip item={prenda} table="prendas" />
       </div>
     </article>
   )

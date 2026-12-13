@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, FolderOpen, Grid2X2, Heart, Home, Images, Plus, Search, Shirt, Shuffle, Download, Upload, Trash2, Layers3 } from 'lucide-react'
+import { ChevronDown, ChevronRight, FolderOpen, Grid2X2, Heart, Home, Images, Plus, Search, Shirt, Shuffle, Download, Upload, Trash2, Layers3, Palette } from 'lucide-react'
 import { useApp } from '../state/store'
 import { conjuntosInStyle, styleTree } from '../lib/utils'
 import { Estilo, View } from '../lib/types'
@@ -64,6 +64,7 @@ export function Sidebar({ onSurprise, onClearDemo }: { onSurprise: () => void; o
       <nav className="sidebar-nav">
         {item(<Home size={17} />, 'Inicio', { kind: 'home' }, 'home')}
         {item(<Layers3 size={17} />, 'Mapa de estilos', { kind: 'styles' }, 'styles')}
+        {item(<Palette size={17} />, 'Pantone y matrices', { kind: 'pantone' }, 'pantone')}
         {item(<Shirt size={17} />, 'Todas las prendas', { kind: 'all' }, 'all')}
         {item(<Heart size={17} />, 'Favoritos', { kind: 'favoritos' }, 'fav')}
         {item(<Images size={17} />, 'Galería', { kind: 'gallery' }, 'gal')}

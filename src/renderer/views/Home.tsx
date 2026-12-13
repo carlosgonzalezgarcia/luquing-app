@@ -1,9 +1,10 @@
 import React from 'react'
-import { ArrowRight, Sparkles, Shirt, Layers3, CalendarDays, AlertCircle, WandSparkles } from 'lucide-react'
+import { ArrowRight, Sparkles, Shirt, Layers3, CalendarDays, AlertCircle, WandSparkles, Palette } from 'lucide-react'
 import { useApp } from '../state/store'
 import { ConjuntoCard, EmptyState, PrendaCard, StyleCard } from '../components/Cards'
 import { conjuntosInStyle, gaps, olvidadas, styleTree } from '../lib/utils'
 import { Photo } from '../components/Photo'
+import { PANTONE_COLORS } from '../lib/pantone'
 
 export function Home({ onSurprise, onNew }: { onSurprise: () => void; onNew: () => void }) {
   const { data, navigate } = useApp()
@@ -40,6 +41,20 @@ export function Home({ onSurprise, onNew }: { onSurprise: () => void; onNew: () 
         <div className="stat"><span className="stat-icon"><Sparkles size={19} /></span><strong>{data.looks.length}</strong><span>Looks</span></div>
         <div className="stat"><span className="stat-icon"><CalendarDays size={19} /></span><strong>{olvidadas(data).length}</strong><span>Sin usar en 45 días</span></div>
       </div>
+
+      <section className="section color-lab">
+        <div className="color-lab-strip" aria-hidden>
+          {PANTONE_COLORS.slice(0, 10).map((c) => (
+            <span key={c.hex} className="color-lab-chip" style={{ background: c.hex }} title={`${c.nombre} ${c.hex}`} />
+          ))}
+        </div>
+        <div className="color-lab-copy">
+          <span className="eyebrow"><Palette size={13} /> PANTONE Y MATRICES</span>
+          <h2>Del color a las capas</h2>
+          <p>Mira tus colores en vertical y elige una matriz: suéter debajo de sobre camisa, chaqueta o abrigo encima. Las estrellas van abajo y se editan con un clic.</p>
+          <button className="btn btn-primary" onClick={() => navigate({ kind: 'pantone' })}>Abrir menú de estilos <ArrowRight size={15} /></button>
+        </div>
+      </section>
 
       <section className="section">
         <div className="section-head"><div><span className="eyebrow">PASO 1</span><h2>Elige tu estilo</h2></div>
