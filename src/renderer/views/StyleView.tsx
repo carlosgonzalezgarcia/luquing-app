@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
-import { ArrowRight, Heart, Pencil, Plus, Shirt, Sparkles } from 'lucide-react'
+import { ArrowRight, Heart, Palette, Pencil, Plus, Shirt, Sparkles } from 'lucide-react'
 import { useApp } from '../state/store'
 import { ConjuntoCard, EmptyState, LookCard, PrendaCard, StyleCard } from '../components/Cards'
+import { OutfitBoard } from '../components/PaletteBoard'
 import { conjuntosInStyle, looksInStyle, prendasInStyle, styleTree } from '../lib/utils'
 import { GRUPOS, OCASIONES, TEMPORADAS } from '../lib/types'
 
@@ -32,6 +33,7 @@ export function StyleView({ id, onEditStyle, onNewLook, onNewConjunto, onSurpris
           <h1>{estilo.nombre}</h1>
           <div className="header-actions">
             <button className="btn btn-ghost" onClick={onEditStyle}><Pencil size={15} /> Editar</button>
+            <button className="btn btn-ghost" onClick={() => navigate({ kind: 'pantone', styleId: id })}><Palette size={15} /> Pantones</button>
             <button className="btn btn-ghost" onClick={onNewLook}><Plus size={15} /> Look</button>
             <button className="btn btn-primary" onClick={onNewConjunto}><Plus size={15} /> Conjunto</button>
           </div>
@@ -41,6 +43,13 @@ export function StyleView({ id, onEditStyle, onNewLook, onNewConjunto, onSurpris
           <span>{looks.length} looks</span><span>{conjuntos.length} conjuntos</span><span>{prendasInStyle(data, id).length} prendas</span>
         </div>
       </header>
+
+      <OutfitBoard
+        conjuntos={conjuntos}
+        title={`Pantones de ${estilo.nombre}`}
+        subtitle="Bloques verticales por color: pelo/gorro, capas, pantalón y zapatos. Abre una combinación para ver la foto del outfit."
+        onOpen={(cid) => navigate({ kind: 'pantone', styleId: id, conjuntoId: cid })}
+      />
 
       {children.length > 0 && (
         <section className="section">

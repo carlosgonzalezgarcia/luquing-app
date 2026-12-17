@@ -20,7 +20,7 @@ function breadcrumb(view: View, names: Record<string, string>): string[] {
   switch (view.kind) {
     case 'home': return ['Inicio']
     case 'styles': return ['Estilos', 'Mapa de estilos']
-    case 'pantone': return ['Pantone y matrices']
+    case 'pantone': return ['Pantone y combinaciones', view.styleId ? (names[`style-${view.styleId}`] || 'Estilo') : 'Todos los estilos']
     case 'style': return ['Estilos', names[`style-${view.id}`] || 'Estilo']
     case 'category': return ['Estilos', names[`cat-${view.id}`] || 'Categoría']
     case 'prenda': return ['Prendas', names[`prenda-${view.id}`] || 'Prenda']
@@ -54,6 +54,8 @@ function Shell() {
       case 'home': return <Home onSurprise={openSurprise} onNew={() => setDialog({ kind: 'prenda' })} />
       case 'styles': return <StylesView onNew={() => setDialog({ kind: 'estilo' })} onEdit={(id) => setDialog({ kind: 'estilo', id })} />
       case 'pantone': return <PantoneView
+        styleId={view.styleId}
+        initialConjuntoId={view.conjuntoId}
         onUseMatrix={(id) => setDialog({ kind: 'conjunto', matrizId: id })}
         onEditMatrix={(id) => setDialog({ kind: 'matriz', id })}
         onNewMatrix={() => setDialog({ kind: 'matriz' })}

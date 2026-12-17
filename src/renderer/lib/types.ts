@@ -46,7 +46,7 @@ export type DBState = {
 export type View =
   | { kind: 'home' }
   | { kind: 'styles' }
-  | { kind: 'pantone' }
+  | { kind: 'pantone'; styleId?: number; conjuntoId?: number }
   | { kind: 'style'; id: number }
   | { kind: 'category'; id: number; styleId?: number }
   | { kind: 'prenda'; id: number }

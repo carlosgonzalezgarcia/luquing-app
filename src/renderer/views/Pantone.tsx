@@ -1,169 +1,302 @@
-import React, { useMemo, useState } from 'react'
-import { ArrowRight, Palette, Plus, Shirt } from 'lucide-react'
+﻿import React, { useEffect, useMemo, useState } from 'react'
+import { ArrowRight, Camera, ChevronDown, Palette, Plus, Shirt, X } from 'lucide-react'
 import { useApp } from '../state/store'
-import { PANTONE_COLORS, PantoneColor, colorNameForHex, hexForColorName, isDark } from '../lib/pantone'
-import { Prenda } from '../lib/types'
+import { byId, fotosOf, prendasOfConjunto, styleDescendants } from '../lib/utils'
+import { PaletteStack, OutfitComboCard } from '../components/PaletteBoard'
+import { paletteFromConjunto, colorOfPrenda } from '../lib/palette'
 import { MatrixGallery } from '../components/Matrices'
-import { ConjuntoCard, PrendaCard } from '../components/Cards'
 import { Photo } from '../components/Photo'
-import { categoriaPath, fotosOf, prendasOfConjunto } from '../lib/utils'
+import { Conjunto, Matriz } from '../lib/types'
 
-type ColorEntry = PantoneColor & { prendas: Prenda[] }
+function styleLabel(data: any, id: number | null) {
+  if (!id) return 'Todos los estilos'
+  const s = byId(data.estilos as { id: number; nombre: string }[], id)
+  return s?.nombre || 'Estilo'
+}
 
-export function PantoneView({ onUseMatrix, onEditMatrix, onNewMatrix, onNewPrenda }: {
+function matchesMatrix(data: any, conjunto: Conjunto, matriz: Matriz): boolean {
+  const items = prendasOfConjunto(data, conjunto.id)
+  const hasSlot = (slot: string) => items.some((i: any) => i.slot === slot)
+  const hasHat = items.some((i: any) => i.slot === 'accesorios' && /gorro|gorra|sombrero/i.test(i.prenda?.nombre || ''))
+  const hasExterior = hasSlot('exterior')
+
+  for (const capa of matriz.capas) {
+    const k = capa.key || ''
+    if (k === 'gorro') { if (!hasHat) return false; continue }
+    if (k === 'chaqueta-gorro') { if (!hasExterior || !hasHat) return false; continue }
+    if (k === 'chaqueta-sin-gorro') { if (!hasExterior || hasHat) return false; continue }
+    if (k === 'chaqueta' || k === 'abrigo') { if (!hasExterior) return false; continue }
+    // generic slot match
+    if (!hasSlot(capa.slot)) return false
+  }
+  // also avoid showing outfits that have extra outer layers when matrix doesn't include them? no, keep loose.
+  // but if matrix has no exterior and no gorro, prefer outfits without them? soft: don't exclude.
+  if (!matriz.capas.some((c) => c.slot === 'exterior') && hasExterior) {
+    // allow, but it's a looser match; keep it
+  }
+  if (!matriz.capas.some((c) => c.key === 'gorro' || c.key === 'chaqueta-gorro') && hasHat && !matriz.capas.some((c) => c.slot === 'accesorios')) {
+    // matrix didn't ask for hat; don't exclude
+  }
+  return true
+}
+
+export function PantoneView({ styleId, initialConjuntoId, onUseMatrix, onEditMatrix, onNewMatrix, onNewPrenda }: {
+  styleId?: number
+  initialConjuntoId?: number
   onUseMatrix: (id: number) => void
   onEditMatrix: (id: number) => void
   onNewMatrix: () => void
   onNewPrenda: () => void
 }) {
   const { data, navigate } = useApp()
+  const [pickedStyle, setPickedStyle] = useState<number | 'all'>(styleId || 'all')
+  const [slotFilter, setSlotFilter] = useState<string>('Todos')
+  const [matrixFilter, setMatrixFilter] = useState<number | null>(null)
 
-  const palette = useMemo(() => {
-    const map = new Map<string, ColorEntry>()
-    PANTONE_COLORS.forEach((c) => map.set(c.hex.toLowerCase(), { ...c, prendas: [] }))
-    data.prendas.forEach((p) => {
-      const hex = (p.color_hex || hexForColorName(p.color) || '').toLowerCase()
-      if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(hex)) return
-      if (!map.has(hex)) map.set(hex, { nombre: colorNameForHex(hex) || p.color || hex, hex, familia: 'neutro', prendas: [] })
-      map.get(hex)!.prendas.push(p)
+  useEffect(() => { if (styleId) setPickedStyle(styleId) }, [styleId])
+
+  const styleIds = pickedStyle === 'all' ? null : styleDescendants(data, pickedStyle)
+  const selectedMatrix = matrixFilter ? byId(data.matrices, matrixFilter) : null
+  const conjuntos = useMemo(() => {
+    let list = [...data.conjuntos]
+    if (styleIds) list = list.filter((c) => c.estilo_id != null && styleIds.includes(c.estilo_id))
+    list = list.filter((c) => prendasOfConjunto(data, c.id).length > 0)
+    if (slotFilter !== 'Todos') {
+      list = list.filter((c) => prendasOfConjunto(data, c.id).some((x) => x.slot === slotFilter))
+    }
+    if (selectedMatrix) {
+      list = list.filter((c) => c.matriz_id === selectedMatrix.id || matchesMatrix(data, c, selectedMatrix))
+    }
+    return list.sort((a, b) => {
+      const fa = fotosOf(data, 'conjunto', a.id).length ? 1 : 0
+      const fb = fotosOf(data, 'conjunto', b.id).length ? 1 : 0
+      return fb - fa || Number(b.favorito) - Number(a.favorito) || b.id - a.id
     })
-    return Array.from(map.values())
-  }, [data.prendas])
+  }, [data, pickedStyle, slotFilter, matrixFilter])
 
-  const [selectedHex, setSelectedHex] = useState(() =>
-    palette.find((c) => c.prendas.length > 0)?.hex || palette[0]?.hex || '#f7f4ec'
-  )
-  const selected = palette.find((c) => c.hex.toLowerCase() === selectedHex.toLowerCase()) || palette[0]
+  const [selectedId, setSelectedId] = useState<number | null>(initialConjuntoId || null)
+  useEffect(() => { if (initialConjuntoId) setSelectedId(initialConjuntoId) }, [initialConjuntoId])
+  useEffect(() => {
+    if (!conjuntos.length) { setSelectedId(null); return }
+    if (!selectedId || !conjuntos.some((c) => c.id === selectedId)) setSelectedId(conjuntos[0].id)
+  }, [conjuntos, selectedId])
 
-  const conjuntosDelColor = useMemo(() => data.conjuntos.filter((c) =>
-    prendasOfConjunto(data, c.id).some(({ prenda }) => {
-      const hex = (prenda.color_hex || hexForColorName(prenda.color) || '').toLowerCase()
-      return selected && hex === selected.hex.toLowerCase()
-    })
-  ), [data, selected])
+  const selected = conjuntos.find((c) => c.id === selectedId) || conjuntos[0] || null
+  const selectedBlocks = selected ? paletteFromConjunto(data, selected) : []
+  const selectedFoto = selected ? fotosOf(data, 'conjunto', selected.id)[0] : null
+  const selectedPrendas = selected ? prendasOfConjunto(data, selected.id) : []
+  const selectedEstilo = selected ? byId(data.estilos, selected.estilo_id) : null
+
+  const slotSummary = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const c of data.conjuntos.filter((c) => prendasOfConjunto(data, c.id).length > 0)) {
+      for (const { slot } of prendasOfConjunto(data, c.id)) counts.set(slot, (counts.get(slot) || 0) + 1)
+    }
+    return counts
+  }, [data])
+
+  const SLOT_OPTIONS = [
+    ['Todos', 'Todas las secciones'],
+    ['superior', 'Camiseta / camisa'],
+    ['interior', 'Suéter'],
+    ['capa', 'Sobre camisa'],
+    ['exterior', 'Chaqueta / abrigo'],
+    ['inferior', 'Pantalón'],
+    ['calzado', 'Zapatos'],
+  ] as const
 
   return (
     <div className="view pantone-view">
       <header className="view-header">
-        <span className="eyebrow">COLOR Y CAPAS</span>
+        <span className="eyebrow">ESTILO → MATRIZ → PANTONE → OUTFIT</span>
         <div className="view-header-row">
           <h1>Pantone y matrices</h1>
           <div className="header-actions">
             <button className="btn btn-ghost" onClick={onNewPrenda}><Shirt size={15} /> Nueva prenda</button>
-            <button className="btn btn-primary" onClick={onNewMatrix}><Plus size={15} /> Nueva matriz</button>
+            <button className="btn btn-primary" onClick={() => navigate({ kind: 'gallery', mode: 'conjuntos' })}><Camera size={15} /> Ver fotos</button>
           </div>
         </div>
-        <p>Colores en vertical, de los neutros a los chillones, y recetas de capas para asociar a tus conjuntos. Las estrellas van abajo y se editan con un clic.</p>
+        <p>Usa las matrices como botones orientativos para refrescar ideas (suéter + sobre camisa + pantalón, con o sin chaqueta/abrigo, con gorro o sin gorro...). Las estrellas van abajo y se pueden editar. Debajo, elige un estilo y mira sus combinaciones reales como pantone vertical con foto del outfit.</p>
       </header>
-
-      <section className="pantone-layout">
-        <div className="pantone-column">
-          <div className="pantone-column-head">
-            <span className="eyebrow"><Palette size={13} /> PANTONE VERTICAL</span>
-            <span>{palette.reduce((n, c) => n + c.prendas.length, 0)} prendas</span>
-          </div>
-          <div className="pantone-list">
-            {palette.map((color) => {
-              const active = selected?.hex.toLowerCase() === color.hex.toLowerCase()
-              const dark = isDark(color.hex)
-              return (
-                <button
-                  key={color.hex}
-                  className={`pantone-row ${active ? 'active' : ''}`}
-                  onClick={() => setSelectedHex(color.hex)}
-                >
-                  <span
-                    className={`pantone-swatch ${dark ? 'dark' : ''}`}
-                    style={{ background: color.hex }}
-                    aria-hidden
-                  >
-                    <span>{color.hex.replace('#', '').toUpperCase()}</span>
-                  </span>
-                  <span className="pantone-row-copy">
-                    <strong>{color.nombre}</strong>
-                    <small>{color.familia}</small>
-                  </span>
-                  <span className="pantone-row-count">{color.prendas.length}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="pantone-detail">
-          {selected && (
-            <>
-              <div className={`pantone-hero ${isDark(selected.hex) ? 'on-dark' : ''}`} style={{ background: selected.hex }}>
-                <div>
-                  <span className="eyebrow">COLOR SELECCIONADO</span>
-                  <h2>{selected.nombre}</h2>
-                  <code>{selected.hex.toUpperCase()}</code>
-                </div>
-                <div className="pantone-hero-counts">
-                  <span><strong>{selected.prendas.length}</strong> prendas</span>
-                  <span><strong>{conjuntosDelColor.length}</strong> conjuntos</span>
-                </div>
-              </div>
-
-              <div className="pantone-detail-section">
-                <div className="section-head">
-                  <div><h3>Prendas en este color</h3></div>
-                  <button className="text-btn" onClick={() => navigate({ kind: 'all' })}>Ver inventario <ArrowRight size={14} /></button>
-                </div>
-                {selected.prendas.length ? (
-                  <div className="pantone-prenda-list">
-                    {selected.prendas.map((p) => (
-                      <button key={p.id} className="pantone-prenda" onClick={() => navigate({ kind: 'prenda', id: p.id })}>
-                        <Photo name={fotosOf(data, 'prenda', p.id)[0]?.path} label={p.nombre} color={selected.hex} />
-                        <span>
-                          <strong>{p.nombre}</strong>
-                          <small>{categoriaPath(data, p.categoria_id)}</small>
-                        </span>
-                        <ArrowRight size={14} />
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="pantone-empty">
-                    <p>Aún no hay prendas con este color.</p>
-                    <button className="btn btn-ghost" onClick={onNewPrenda}>Añadir prenda con este tono</button>
-                  </div>
-                )}
-              </div>
-
-              <div className="pantone-detail-section">
-                <div className="section-head">
-                  <div><h3>Conjuntos que lo combinan</h3></div>
-                  <span className="muted small">La misma prenda aparece desde todos sus conjuntos.</span>
-                </div>
-                {conjuntosDelColor.length ? (
-                  <div className="conjunto-grid">
-                    {conjuntosDelColor.map((c) => (
-                      <ConjuntoCard key={c.id} conjunto={c} onClick={() => navigate({ kind: 'conjunto', id: c.id })} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="pantone-empty">
-                    <p>Este color todavía no está asociado a ningún conjunto.</p>
-                    <button className="btn btn-ghost" onClick={() => navigate({ kind: 'all' })}>Buscar prendas para combinarlo</button>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </section>
 
       <section className="section matrix-section">
         <div className="section-head">
           <div>
-            <span className="eyebrow">MENÚ DE ESTILOS</span>
-            <h2>Matrices de capas</h2>
+            <span className="eyebrow">IDEAS / RECETAS DE CAPAS</span>
+            <h2>Matrices</h2>
           </div>
           <button className="btn btn-primary" onClick={onNewMatrix}><Plus size={15} /> Nueva matriz</button>
         </div>
-        <p className="section-desc">Cada tarjeta es una receta: suéter debajo de sobre camisa, chaqueta o abrigo encima, pantalón y calzado. Pulsa «Usar» para crear un conjunto con esa matriz.</p>
-        <MatrixGallery onUse={onUseMatrix} onEdit={onEditMatrix} onNew={onNewMatrix} />
+        <p className="section-desc">Cada cuadro es una idea: recuerda qué va encima o debajo (el suéter va debajo de la sobre camisa). Cambiar una capa cambia el calor: por ejemplo suéter + sobre camisa + chaqueta puede ser 5 estrellas de frío, y quitando una baja a 3 o 4. Pulsa una matriz para filtrar outfits que encajen; pulsa “Usar” para crear un conjunto desde esa matriz. Las estrellas se editan con un clic y no clasifican.</p>
+        <MatrixGallery onUse={onUseMatrix} onEdit={onEditMatrix} onNew={onNewMatrix} onSelect={(id) => { setMatrixFilter((cur) => cur === id ? null : id); setTimeout(() => document.getElementById('pantone-combos')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }} selectedId={matrixFilter} />
+        {selectedMatrix && (
+          <div className="matrix-active-filter">
+            <span>Mostrando outfits que encajan con: <strong>{selectedMatrix.nombre}</strong></span>
+            <button className="btn btn-ghost btn-small" onClick={() => setMatrixFilter(null)}><X size={13} /> Quitar filtro</button>
+          </div>
+        )}
+      </section>
+
+      <div className="pantone-controls" id="pantone-combos">
+        <label className="pantone-control">
+          <span>Estilo</span>
+          <div className="select-wrap">
+            <select value={pickedStyle} onChange={(e) => setPickedStyle(e.target.value === 'all' ? 'all' : Number(e.target.value))}>
+              <option value="all">Todos los estilos</option>
+              {data.estilos.filter((e) => !e.padre_id).map((root) => (
+                <optgroup key={root.id} label={root.nombre}>
+                  <option value={root.id}>{root.nombre} (todo)</option>
+                  {data.estilos.filter((e) => e.padre_id === root.id).map((c) => (
+                    <option key={c.id} value={c.id}>— {c.nombre}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <ChevronDown size={14} />
+          </div>
+        </label>
+        <div className="pantone-control">
+          <span>Sección</span>
+          <div className="chip-row">
+            {SLOT_OPTIONS.map(([key, label]) => (
+              <button key={key} className={`chip ${slotFilter === key ? 'active' : ''}`} onClick={() => setSlotFilter(key)}>
+                {label}{key !== 'Todos' && slotSummary.get(key) ? <small>{slotSummary.get(key)}</small> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="pantone-control pantone-control-count">
+          <span>Combinaciones</span>
+          <strong>{conjuntos.length}</strong>
+        </div>
+      </div>
+
+      <section className="outfit-board-layout">
+        <div className="outfit-board-list">
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">PANTONES POR COMBINACIÓN</span>
+              <h2>{styleLabel(data, pickedStyle === 'all' ? null : pickedStyle)}</h2>
+            </div>
+          </div>
+          {conjuntos.length ? (
+            <div className="palette-list">
+              {conjuntos.map((c) => {
+                const foto = fotosOf(data, 'conjunto', c.id)[0]
+                const active = selected?.id === c.id
+                const est = byId(data.estilos, c.estilo_id)
+                return (
+                  <button key={c.id} className={`palette-list-item ${active ? 'active' : ''}`} onClick={() => setSelectedId(c.id)}>
+                    <PaletteStack conjunto={c} compact />
+                    <span className="palette-list-copy">
+                      <strong>{c.nombre}</strong>
+                      <small>{est?.nombre || 'Sin estilo'}</small>
+                      <small className={foto ? 'has-photo' : 'no-photo'}>{foto ? 'Con foto' : 'Sin foto'}</small>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="pantone-empty">
+              <p>No hay combinaciones con prendas en este filtro.</p>
+              <button className="btn btn-ghost" onClick={() => { setSlotFilter('Todos'); setMatrixFilter(null) }}>Quitar filtros</button>
+            </div>
+          )}
+        </div>
+
+        <div className="outfit-board-detail">
+          {selected ? (
+            <>
+              <div className="outfit-detail-grid">
+                <div className="outfit-detail-palette">
+                  <div className="section-head">
+                    <div><span className="eyebrow">PANTONE VERTICAL</span><h2>{selected.nombre}</h2></div>
+                  </div>
+                  <div className="palette-stack-large-wrap">
+                    <PaletteStack conjunto={selected} />
+                    <div className="palette-stack-notes">
+                      <p>Arriba: <strong>pelo</strong> (negro por defecto) o gorro. Después las capas reales del outfit: camiseta, sobre camisa, chaqueta, pantalón y zapatos.</p>
+                    </div>
+                  </div>
+                  <div className="palette-legend-card">
+                    {selectedBlocks.map((b) => (
+                      <div key={b.key} className="palette-legend-row">
+                        <span className="palette-legend-swatch" style={{ background: b.color }} />
+                        <span className="palette-legend-main">
+                          <strong>{b.label}</strong>
+                          <small>{b.prenda ? b.prenda.nombre : b.colorName}</small>
+                        </span>
+                        <span className="palette-legend-hex">{b.colorName || b.color}</span>
+                        {b.prenda && <button className="mini-link" onClick={() => navigate({ kind: 'prenda', id: b.prenda!.id })}>Ver</button>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="outfit-detail-photo">
+                  <div className="section-head">
+                    <div><span className="eyebrow">FOTO DEL OUTFIT</span><h2>{selectedFoto ? 'Tu combinación' : 'Pendiente de foto'}</h2></div>
+                  </div>
+                  <div className="outfit-photo-frame" onClick={() => navigate({ kind: 'conjunto', id: selected.id })}>
+                    {selectedFoto ? (
+                      <Photo name={selectedFoto.path} label={selected.nombre} />
+                    ) : (
+                      <div className="outfit-photo-empty big">
+                        <Camera size={30} />
+                        <strong>Aún no hay foto</strong>
+                        <span>Cuando subas una foto a este conjunto, aparecerá aquí junto al pantone.</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="outfit-detail-meta">
+                    <div><span className="eyebrow">ESTILO</span><strong>{selectedEstilo?.nombre || 'Sin estilo'}</strong></div>
+                    <div><span className="eyebrow">PRENDAS</span><strong>{selectedPrendas.length}</strong></div>
+                    <div><span className="eyebrow">FOTO</span><strong>{selectedFoto ? 'Subida' : 'No'}</strong></div>
+                  </div>
+                  <div className="outfit-detail-actions">
+                    <button className="btn btn-primary" onClick={() => navigate({ kind: 'conjunto', id: selected.id })}>Abrir conjunto <ArrowRight size={15} /></button>
+                    <button className="btn btn-ghost" onClick={() => navigate({ kind: 'style', id: selected.estilo_id || 0 })} disabled={!selected.estilo_id}>Ver estilo</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="section">
+                <div className="section-head">
+                  <div><span className="eyebrow">PRENDAS DE ESTA COMBINACIÓN</span><h2>Artículos usados</h2></div>
+                </div>
+                <div className="outfit-prenda-grid">
+                  {selectedPrendas.map(({ slot, prenda }) => (
+                    <button key={`${slot}-${prenda.id}`} className="outfit-prenda" onClick={() => navigate({ kind: 'prenda', id: prenda.id })}>
+                      <span className="outfit-prenda-swatch" style={{ background: colorOfPrenda(prenda) }} />
+                      <Photo name={fotosOf(data, 'prenda', prenda.id)[0]?.path} label={prenda.nombre} color={colorOfPrenda(prenda)} />
+                      <span className="outfit-prenda-copy">
+                        <small>{slot}</small>
+                        <strong>{prenda.nombre}</strong>
+                        <span>{prenda.color || 'Sin color'}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="pantone-empty"><p>Elige un estilo que tenga conjuntos con prendas.</p></div>
+          )}
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <span className="eyebrow">TODAS LAS COMBINACIONES</span>
+            <h2>Galer?a de pantones</h2>
+          </div>
+          <span className="muted">Cada tarjeta: pantone vertical + foto del outfit (si existe).</span>
+        </div>
+        <div className="outfit-combo-grid">
+          {conjuntos.map((c) => <OutfitComboCard key={c.id} conjunto={c} onClick={() => navigate({ kind: 'conjunto', id: c.id })} />)}
+        </div>
       </section>
     </div>
   )

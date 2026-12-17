@@ -43,16 +43,16 @@ export function Home({ onSurprise, onNew }: { onSurprise: () => void; onNew: () 
       </div>
 
       <section className="section color-lab">
-        <div className="color-lab-strip" aria-hidden>
-          {PANTONE_COLORS.slice(0, 10).map((c) => (
-            <span key={c.hex} className="color-lab-chip" style={{ background: c.hex }} title={`${c.nombre} ${c.hex}`} />
+        <div className="color-lab-strip color-lab-stack" aria-hidden>
+          {['#171717', '#2f4a6b', '#c8ae8a', '#59633a', '#f7f4ec'].map((c, i) => (
+            <span key={i} className="color-lab-chip" style={{ background: c }} />
           ))}
         </div>
         <div className="color-lab-copy">
-          <span className="eyebrow"><Palette size={13} /> PANTONE Y MATRICES</span>
-          <h2>Del color a las capas</h2>
-          <p>Mira tus colores en vertical y elige una matriz: suéter debajo de sobre camisa, chaqueta o abrigo encima. Las estrellas van abajo y se editan con un clic.</p>
-          <button className="btn btn-primary" onClick={() => navigate({ kind: 'pantone' })}>Abrir menú de estilos <ArrowRight size={15} /></button>
+          <span className="eyebrow"><Palette size={13} /> PANTONE DE COMBINACIONES</span>
+          <h2>Primero estilo, luego colores</h2>
+          <p>Elige un estilo y verás sus combinaciones como bloques verticales de color: pelo/gorro arriba, capas en medio, pantalón y zapatos abajo. Cada bloque usa el color real de la prenda. Si hay foto del outfit, se muestra junto al pantone.</p>
+          <button className="btn btn-primary" onClick={() => navigate({ kind: 'pantone' })}>Abrir pantones <ArrowRight size={15} /></button>
         </div>
       </section>
 

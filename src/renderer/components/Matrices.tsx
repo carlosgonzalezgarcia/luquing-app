@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+﻿import React, { useState } from 'react'
 import { ArrowRight, Layers3, Pencil, Plus, Shirt } from 'lucide-react'
 import { useApp } from '../state/store'
 import { Matriz } from '../lib/types'
@@ -20,10 +20,24 @@ const ROLE_LABEL: Record<string, string> = {
   accesorio: 'detalle',
 }
 
-export function MatrixCard({ matriz, onUse, onEdit }: {
+function keysForMatrix(m: Matriz) {
+  if (m.temperatura === 'calor') return ['calor', 'estetica'] as const
+  if (m.temperatura === 'frio') return ['frio', 'estetica'] as const
+  // templado: muestra frío y/o calor según tenga valor, más estética
+  const keys: ('frio' | 'calor' | 'estetica')[] = []
+  if ((m.frio || 0) > 0 || (m.calor || 0) === 0) keys.push('frio')
+  if ((m.calor || 0) > 0) keys.push('calor')
+  if (!keys.length) keys.push('frio')
+  keys.push('estetica')
+  return keys
+}
+
+export function MatrixCard({ matriz, onUse, onEdit, onSelect, selected = false }: {
   matriz: Matriz
   onUse?: (id: number) => void
   onEdit?: (id: number) => void
+  onSelect?: (id: number) => void
+  selected?: boolean
 }) {
   const { data } = useApp()
   const estilo = byId(data.estilos, matriz.estilo_id)
@@ -36,13 +50,19 @@ export function MatrixCard({ matriz, onUse, onEdit }: {
   const accent = estilo?.color || '#718d77'
   const primary = matriz.temperatura === 'calor' ? 'calor' : 'frio'
   const value = Number(matriz[primary] || 0)
+  const keys = keysForMatrix(matriz)
 
   return (
-    <article className="matrix-card" style={{ '--accent': accent } as React.CSSProperties}>
+    <article
+      className={`matrix-card ${selected ? 'selected' : ''} ${onSelect ? 'selectable' : ''}`}
+      style={{ '--accent': accent } as React.CSSProperties}
+      onClick={() => onSelect?.(matriz.id)}
+      role={onSelect ? 'button' : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+    >
       <div className="matrix-card-media">
         <Photo name={foto?.path} label={matriz.nombre} color={accent} />
         <span className="matrix-temp">{TEMP_LABEL[matriz.temperatura] || matriz.familia}</span>
-        <span className="matrix-stars-badge">{value}★ {primary === 'frio' ? 'frío' : 'calor'}</span>
       </div>
       <div className="matrix-card-body">
         <div className="matrix-card-head">
@@ -50,7 +70,7 @@ export function MatrixCard({ matriz, onUse, onEdit }: {
             <span className="eyebrow matrix-family">{matriz.familia}{estilo ? ` · ${estilo.nombre}` : ''}</span>
             <h3>{matriz.nombre}</h3>
           </div>
-          {onEdit && <button className="icon-btn" title="Editar matriz" onClick={() => onEdit(matriz.id)}><Pencil size={14} /></button>}
+          {onEdit && <button className="icon-btn" title="Editar matriz" onClick={(e) => { e.stopPropagation(); onEdit(matriz.id) }}><Pencil size={14} /></button>}
         </div>
 
         <div className="layer-stack" aria-label="Capas de la matriz">
@@ -63,22 +83,28 @@ export function MatrixCard({ matriz, onUse, onEdit }: {
           ))}
         </div>
 
-        <p className="matrix-phrase">{ratingPhrase(primary, value)}</p>
-        <RatingStrip item={matriz} table="matrices" keys={[primary, 'estetica']} size={12} />
+        {matriz.notas && <p className="matrix-note-text">{matriz.notas}</p>}
+
+        <div className="matrix-rating-block" onClick={(e) => e.stopPropagation()}>
+          <p className="matrix-phrase">{ratingPhrase(primary, value)}</p>
+          <RatingStrip item={matriz} table="matrices" keys={[...keys]} size={12} />
+        </div>
 
         <div className="matrix-card-foot">
           <span className="matrix-count"><Shirt size={13} /> {relacionadas.length} {relacionadas.length === 1 ? 'conjunto' : 'conjuntos'}</span>
-          {onUse && <button className="btn btn-primary btn-small" onClick={() => onUse(matriz.id)}><Plus size={13} /> Usar</button>}
+          {onUse && <button className="btn btn-primary btn-small" onClick={(e) => { e.stopPropagation(); onUse(matriz.id) }}><Plus size={13} /> Usar</button>}
         </div>
       </div>
     </article>
   )
 }
 
-export function MatrixGallery({ onUse, onEdit, onNew, compact = false }: {
+export function MatrixGallery({ onUse, onEdit, onNew, onSelect, selectedId, compact = false }: {
   onUse?: (id: number) => void
   onEdit?: (id: number) => void
   onNew?: () => void
+  onSelect?: (id: number) => void
+  selectedId?: number | null
   compact?: boolean
 }) {
   const { data } = useApp()
@@ -104,11 +130,11 @@ export function MatrixGallery({ onUse, onEdit, onNew, compact = false }: {
         <span className="results-count">{filtered.length} matrices</span>
       </div>
       <div className="matrix-grid">
-        {filtered.map((m) => <MatrixCard key={m.id} matriz={m} onUse={onUse} onEdit={onEdit} />)}
+        {filtered.map((m) => <MatrixCard key={m.id} matriz={m} onUse={onUse} onEdit={onEdit} onSelect={onSelect} selected={selectedId === m.id} />)}
         {onNew && <button className="matrix-add" onClick={onNew}><Plus size={22} /><span>Nueva matriz</span><small>Combina capas y asígnala a conjuntos</small></button>}
       </div>
       {!filtered.length && <div className="empty-state"><Layers3 size={26} /><h3>Sin matrices con este filtro</h3><p>Prueba otra familia o temperatura.</p></div>}
-      {!!data.matrices.length && (
+      {!!data.matrices.length && !onSelect && (
         <button className="text-btn matrix-foot-link" onClick={() => onUse && onUse(filtered[0]?.id || data.matrices[0].id)}>
           Crear un conjunto desde la primera matriz <ArrowRight size={14} />
         </button>

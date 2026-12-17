@@ -106,6 +106,7 @@ const PRENDA_META = {
   120: { color_hex: '#6b4a33', frio: 4, calor: 1, estetica: 4 },
   121: { color_hex: '#f8f5ee', frio: 2, calor: 2, estetica: 3 },
   122: { color_hex: '#7a5236', frio: 2, calor: 2, estetica: 4 },
+  123: { color_hex: '#efeee8', frio: 2, calor: 3, estetica: 4 },
 }
 
 const CONJUNTO_META = {
@@ -120,6 +121,8 @@ const CONJUNTO_META = {
   9: { frio: 3, calor: 2, estetica: 3 },
   10: { frio: 5, calor: 1, estetica: 5 },
   11: { frio: 2, calor: 4, estetica: 5 },
+  12: { frio: 4, calor: 2, estetica: 4, matriz_id: 4 },
+  13: { frio: 2, calor: 4, estetica: 4, matriz_id: 7 },
 }
 
 function encode(table, obj) {
@@ -399,7 +402,7 @@ class Database {
     prenda(102, 'Vaqueros negros', 11, 'Negro', 'Denim', 3, [1, 2, 3], todo, ['Diario', 'Noche'], 5, daysAgo(21))
     prenda(103, 'Chinos beige', 12, 'Beige', 'Algodón', 3, [1, 2, 3, 7], todo, ['Diario', 'Oficina'], 9, daysAgo(9))
     prenda(104, 'Chinos oscuros', 12, 'Gris oscuro', 'Algodón', 4, [3, 7, 8], todo, ['Oficina'], 4, daysAgo(38))
-    prenda(105, 'Pantalón cargo verde', 13, 'Verde oliva', 'Sarga', 2, [1, 4], ['Primavera', 'Verano', 'Otoño'], ['Diario'], 7, daysAgo(14))
+    prenda(105, 'Pantalón cargo verde', 13, 'Verde oliva', 'Sarga', 2, [1, 4, 5], ['Primavera', 'Verano', 'Otoño'], ['Diario', 'Oficina'], 7, daysAgo(14))
     prenda(106, 'Pantalón de traje gris', 14, 'Gris medio', 'Lana', 5, [5, 6, 13], ['Otoño', 'Invierno'], ['Oficina', 'Evento'], 3, daysAgo(66))
     prenda(107, 'Pantalón de chándal negro', 15, 'Negro', 'Felpa', 1, [9, 10, 11, 12], todo, ['Diario', 'Casa'], 22, daysAgo(1), 1)
     prenda(108, 'Shorts vaqueros', 22, 'Azul claro', 'Denim', 2, [1, 2], ['Verano'], ['Diario'], 6, daysAgo(48))
@@ -417,6 +420,7 @@ class Database {
     prenda(120, 'Botines marrones', 53, 'Marrón', 'Piel', 3, [3, 4, 8], ['Otoño', 'Invierno'], ['Diario', 'Oficina'], 9, daysAgo(16))
     prenda(121, 'Calcetines blancos', 61, 'Blanco', 'Algodón', 2, [1, 9, 11, 12], todo, ['Diario'], 25, daysAgo(1))
     prenda(122, 'Cinturón marrón', 62, 'Marrón', 'Piel', 4, [3, 4, 6, 7], todo, ['Diario', 'Oficina'], 7, daysAgo(27))
+    prenda(123, 'Camiseta manga larga blanca', 31, 'Blanco roto', 'Algodón', 3, [1, 3, 5, 7], ['Primavera', 'Otoño', 'Invierno'], ['Diario', 'Oficina'], 0, null, 0, ['manga larga'])
 
     conjunto(1, 'Vaqueros y camiseta blanca', 2, 1, 1)
     cp(1, [[101, 'inferior'], [109, 'superior'], [118, 'calzado'], [121, 'accesorios']])
@@ -440,6 +444,10 @@ class Database {
     cp(10, [[106, 'inferior'], [112, 'superior'], [116, 'capa'], [119, 'calzado'], [122, 'accesorios']])
     conjunto(11, 'Verano arreglado', 8, 9)
     cp(11, [[104, 'inferior'], [112, 'superior'], [119, 'calzado']])
+    conjunto(12, 'Pantalones cargo con suéter', 5, null)
+    cp(12, [[105, 'inferior'], [114, 'interior'], [120, 'calzado']])
+    conjunto(13, 'Pantalones cargo con camiseta de manga larga', 5, null)
+    cp(13, [[105, 'inferior'], [123, 'superior'], [120, 'calzado']])
   }
 
   // Matrices de estilos: recetas de capas que sirven de menú visual. No son

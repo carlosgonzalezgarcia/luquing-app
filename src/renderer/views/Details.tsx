@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ArrowRight, CalendarDays, CalendarPlus, Heart, ImagePlus, Info, Layers3, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowRight, CalendarDays, CalendarPlus, Heart, ImagePlus, Info, Layers3, Palette, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useApp } from '../state/store'
 import { ConjuntoCard, EmptyState, PrendaCard } from '../components/Cards'
 import { Photo } from '../components/Photo'
@@ -9,6 +9,7 @@ import { byId, categoriaPath, conjuntosOfPrenda, cpOf, fotosOf, formalidadLabel,
 import { SLOTS } from '../lib/types'
 import { RatingEditor } from '../components/Stars'
 import { hexForColorName } from '../lib/pantone'
+import { PaletteStack } from '../components/PaletteBoard'
 
 function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: string }) {
   return <div className="detail-section-title"><h3>{children}</h3>{sub && <span>{sub}</span>}</div>
@@ -199,6 +200,7 @@ export function ConjuntoView({ id, onEdit }: { id: number; onEdit: () => void })
         <div className="style-tags">
           {look && <button onClick={() => navigate({ kind: 'look', id: look.id })}><Layers3 size={14} /> {look.nombre}</button>}
           {matriz && <button onClick={() => navigate({ kind: 'pantone' })}><Layers3 size={14} /> {matriz.nombre}</button>}
+          <button onClick={() => navigate({ kind: 'pantone', styleId: c.estilo_id || undefined, conjuntoId: c.id })}><Palette size={14} /> Ver pantone</button>
           <span>{c.ocasiones.join(', ') || 'Diario'}</span><span>{c.temporadas.join(', ')}</span>
         </div>
       </header>
@@ -214,6 +216,19 @@ export function ConjuntoView({ id, onEdit }: { id: number; onEdit: () => void })
           </label>
           {fotos.length > 1 && <div className="thumb-row">{fotos.map((f) => <div key={f.id} className="thumb">
             <Photo name={f.path} label="Foto" /><button onClick={() => removeFoto(f.id)}><Trash2 size={13} /></button></div>)}</div>}
+
+          <section className="detail-section">
+            <SectionTitle sub="Color real de cada prenda, en vertical">Pantone del outfit</SectionTitle>
+            <div className="conjunto-pantone">
+              <div className="conjunto-pantone-stack">
+                <PaletteStack conjunto={c} />
+              </div>
+              <div className="conjunto-pantone-copy">
+                <p className="muted">Arriba aparece el pelo (negro por defecto) o el gorro si forma parte del outfit. Debajo van las capas: camiseta/suéter/sobre camisa/chaqueta, pantalón y zapatos.</p>
+                <button className="text-btn" onClick={() => navigate({ kind: 'pantone', styleId: c.estilo_id || undefined, conjuntoId: c.id })}><Palette size={14} /> Abrir en Pantone</button>
+              </div>
+            </div>
+          </section>
 
           <section className="detail-section">
             <SectionTitle sub={`${prendas.length} prendas`}>Qué lleva</SectionTitle>
